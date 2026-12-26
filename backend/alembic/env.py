@@ -26,6 +26,7 @@ load_dotenv(BACKEND_DIR / ".env")
 from app.db import Base  # noqa: E402
 from app.modules.auth import models as auth_models  # noqa: E402, F401
 from app.modules.ingestion import models as ingestion_models  # noqa: E402, F401
+from app.modules.compliance import models as compliance_models  # noqa: E402, F401
 
 config = context.config
 

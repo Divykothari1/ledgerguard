@@ -15,6 +15,7 @@ load_dotenv()
 from app.db import Base, engine  # noqa: E402
 from app.modules.auth import router as auth_router  # noqa: E402
 from app.modules.ingestion import router as ingestion_router  # noqa: E402
+from app.modules.compliance import router as compliance_router  # noqa: E402
 
 
 def _get_cors_origins() -> list[str]:
@@ -45,6 +46,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(ingestion_router)
+app.include_router(compliance_router)
 
 
 @app.get("/health", tags=["health"])
