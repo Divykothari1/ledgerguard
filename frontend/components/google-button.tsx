@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: {
+              theme?: "outline" | "filled_blue" | "filled_black";
+              size?: "large" | "medium" | "small";
+              text?: "continue_with" | "signin_with" | "signup_with";
+              width?: number;
+              shape?: "rectangular" | "pill";
+            }
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
+interface GoogleButtonProps {
+  onCredential: (idToken: string) => Promise<void>;
+  onError: (message: string) => void;
+  disabled?: boolean;
+}
+
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+const GSI_SCRIPT_ID = "google-identity-services-script";
+
+function GoogleLogo() {
+  return (
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
+export function GoogleButton({
+  onCredential,
+  onError,
+  disabled = false,
+}: GoogleButtonProps) {
+  const buttonContainerRef = useRef<HTMLDivElement | null>(null);
+  const [gsiReady, setGsiReady] = useState(false);
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return;
+
+    const initializeButton = () => {
+      const idApi = window.google?.accounts?.id;
+      const container = buttonContainerRef.current;
+      if (!idApi || !container) return;
+
+      idApi.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          if (!response.credential) {
+            onError("Google did not return an ID token.");
+            return;
+          }
+          await onCredential(response.credential);
+        },
+      });
+
+      container.innerHTML = "";
+      idApi.renderButton(container, {
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        width: Math.min(container.clientWidth || 356, 356),
+      });
+      setGsiReady(true);
+    };
+
+    if (window.google?.accounts?.id) {
+      initializeButton();
+      return;
+    }
+
+    let script = document.getElementById(GSI_SCRIPT_ID) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = GSI_SCRIPT_ID;
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    script.addEventListener("load", initializeButton);
+    return () => {
+      script?.removeEventListener("load", initializeButton);
+    };
+  }, [onCredential, onError]);
+
+  if (!GOOGLE_CLIENT_ID) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() =>
+          onError(
+            "Google Sign-In is not configured yet. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in frontend/.env.local."
+          )
+        }
+        className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <GoogleLogo />
+        <span>Continue with Google</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="w-full">
+      <div
+        ref={buttonContainerRef}
+        className={`flex justify-center min-h-[40px] ${
+          disabled ? "pointer-events-none opacity-60" : ""
+        }`}
+      />
+      {!gsiReady && (
+        <button
+          type="button"
+          disabled
+          className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-500"
+        >
+          <GoogleLogo />
+          <span>Continue with Google</span>
+        </button>
+      )}
+    </div>
+  );
+}
