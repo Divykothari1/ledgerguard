@@ -1,7 +1,9 @@
 # Environment variables
 .env
 .env.*
+.env.docker
 !.env.example
+!.env.docker.example
 
 # Python
 .venv/
