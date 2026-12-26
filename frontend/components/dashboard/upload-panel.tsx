@@ -142,7 +142,9 @@ export function UploadPanel({ onUploaded }: UploadPanelProps) {
     } catch (err) {
       if (err instanceof IngestionApiError) {
         const title =
-          err.status === 409
+          err.status === 429
+            ? "Rate limit reached (HTTP 429)"
+            : err.status === 409
             ? "Duplicate file detected (HTTP 409)"
             : err.status === 422
             ? "CSV parsing failed (HTTP 422)"

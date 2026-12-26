@@ -19,10 +19,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AgentRunsTab } from "@/components/dashboard/agent-runs-tab";
 import { AuditLogsTab } from "@/components/dashboard/audit-logs-tab";
+import { CacheStatusPill } from "@/components/dashboard/cache-status-pill";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DocumentsTab } from "@/components/dashboard/documents-tab";
 import { KpiRow } from "@/components/dashboard/kpi-row";
 import { ReviewQueueTab } from "@/components/dashboard/review-queue-tab";
+import { SystemHealthPill } from "@/components/dashboard/system-health-pill";
 import { TransactionsTab } from "@/components/dashboard/transactions-tab";
 import { UploadPanel } from "@/components/dashboard/upload-panel";
 import { useAuth } from "@/lib/auth";
@@ -52,6 +54,13 @@ import {
   type RiskStatus,
   type TransactionItem,
 } from "@/lib/ingestion";
+import {
+  fetchSystemHealth,
+  getLastCacheStatus,
+  subscribeCacheStatus,
+  type CacheHeaderStatus,
+  type SystemHealthResponse,
+} from "@/lib/system";
 
 type ActiveTab =
   | "review_queue"
@@ -121,6 +130,32 @@ export default function DashboardPage() {
   const [scanning, setScanning] = useState(false);
   const [scanBanner, setScanBanner] = useState<ScanBannerState | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
+
+  // System health & X-Cache observability
+  const [systemHealth, setSystemHealth] = useState<SystemHealthResponse | null>(
+    null
+  );
+  const [healthLoading, setHealthLoading] = useState(true);
+  const [cacheStatus, setCacheStatus] = useState<CacheHeaderStatus | null>(null);
+
+  useEffect(() => {
+    setCacheStatus(getLastCacheStatus());
+    return subscribeCacheStatus(setCacheStatus);
+  }, []);
+
+  const loadHealth = useCallback(async () => {
+    setHealthLoading(true);
+    try {
+      const result = await fetchSystemHealth();
+      setSystemHealth(result);
+    } finally {
+      setHealthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHealth();
+  }, [loadHealth]);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -363,7 +398,7 @@ export default function DashboardPage() {
     setRefreshing(true);
     setDataError(null);
     try {
-      await refreshEverything();
+      await Promise.all([refreshEverything(), loadHealth()]);
     } catch (err) {
       setDataError(
         err instanceof IngestionApiError || err instanceof ComplianceApiError
@@ -373,7 +408,7 @@ export default function DashboardPage() {
     } finally {
       setRefreshing(false);
     }
-  }, [refreshEverything]);
+  }, [refreshEverything, loadHealth]);
 
   const handleUploaded = useCallback(async () => {
     setTxOffset(0);
@@ -407,7 +442,9 @@ export default function DashboardPage() {
         kind: "error",
         title:
           err instanceof ComplianceApiError
-            ? `Compliance scan failed (HTTP ${err.status})`
+            ? err.status === 429
+              ? "Rate limit reached (HTTP 429)"
+              : `Compliance scan failed (HTTP ${err.status})`
             : "Compliance scan failed",
         detail:
           err instanceof ComplianceApiError
@@ -530,18 +567,21 @@ export default function DashboardPage() {
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
-                Phase 3 &middot; Agentic Compliance
+                Phase 4 &middot; Hardened Compliance Platform
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
                 Financial Compliance Copilot
               </h1>
               <p className="mt-1 text-sm text-slate-500">
                 Run deterministic + LangGraph compliance checks, review paused
-                HITL flags, and inspect durable agent runs live from PostgreSQL.
+                HITL flags, and monitor live API, database, and cache health.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
+              <SystemHealthPill health={systemHealth} loading={healthLoading} />
+              <CacheStatusPill status={cacheStatus} />
+
               <button
                 type="button"
                 onClick={handleRunScan}

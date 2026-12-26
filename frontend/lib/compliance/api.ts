@@ -1,4 +1,5 @@
-import { authorizedFetch } from "@/lib/auth/api";
+import { authorizedFetch, parseApiErrorMessage } from "@/lib/auth/api";
+import { recordCacheStatusFromHeader } from "@/lib/system";
 
 import {
   ComplianceApiError,
@@ -18,24 +19,6 @@ const API_BASE_URL = (
 
 const COMPLIANCE_PREFIX = `${API_BASE_URL}/api/v1/compliance`;
 
-async function parseErrorMessage(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as {
-      detail?: string | Array<{ msg?: string }>;
-    };
-    if (typeof body.detail === "string" && body.detail.trim()) {
-      return body.detail;
-    }
-    if (Array.isArray(body.detail) && body.detail.length > 0) {
-      const first = body.detail[0]?.msg;
-      if (first) return first;
-    }
-  } catch {
-    // Fallback below when body isn't JSON.
-  }
-  return `Request failed with status ${response.status}.`;
-}
-
 export async function runComplianceScan(
   payload?: ScanRequest
 ): Promise<ScanResponse> {
@@ -47,7 +30,7 @@ export async function runComplianceScan(
 
   if (!response.ok) {
     throw new ComplianceApiError(
-      await parseErrorMessage(response),
+      await parseApiErrorMessage(response),
       response.status
     );
   }
@@ -65,9 +48,11 @@ export async function listComplianceRuns(
   const url = `${COMPLIANCE_PREFIX}/runs${query ? `?${query}` : ""}`;
 
   const response = await authorizedFetch(url, { method: "GET" });
+  recordCacheStatusFromHeader(response.headers.get("X-Cache"));
+
   if (!response.ok) {
     throw new ComplianceApiError(
-      await parseErrorMessage(response),
+      await parseApiErrorMessage(response),
       response.status
     );
   }
@@ -86,9 +71,11 @@ export async function listComplianceFlags(
   const url = `${COMPLIANCE_PREFIX}/flags${query ? `?${query}` : ""}`;
 
   const response = await authorizedFetch(url, { method: "GET" });
+  recordCacheStatusFromHeader(response.headers.get("X-Cache"));
+
   if (!response.ok) {
     throw new ComplianceApiError(
-      await parseErrorMessage(response),
+      await parseApiErrorMessage(response),
       response.status
     );
   }
@@ -111,7 +98,7 @@ export async function reviewComplianceFlag(
 
   if (!response.ok) {
     throw new ComplianceApiError(
-      await parseErrorMessage(response),
+      await parseApiErrorMessage(response),
       response.status
     );
   }

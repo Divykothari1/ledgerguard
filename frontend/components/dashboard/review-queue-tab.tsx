@@ -109,7 +109,9 @@ export function ReviewQueueTab({
         kind: "error",
         title:
           err instanceof ComplianceApiError
-            ? `Review failed (HTTP ${err.status})`
+            ? err.status === 429
+              ? "Rate limit reached (HTTP 429)"
+              : `Review failed (HTTP ${err.status})`
             : "Review failed",
         detail:
           err instanceof ComplianceApiError

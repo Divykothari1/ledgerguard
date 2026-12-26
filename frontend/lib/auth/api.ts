@@ -20,7 +20,28 @@ const AUTH_PREFIX = `${API_BASE_URL}/api/v1/auth`;
 
 let refreshInFlight: Promise<TokenResponse | null> | null = null;
 
-async function parseErrorMessage(response: Response): Promise<string> {
+/**
+ * Parse FastAPI error payloads and format HTTP 429 responses cleanly using
+ * the exposed ``Retry-After`` header when available.
+ */
+export async function parseApiErrorMessage(response: Response): Promise<string> {
+  if (response.status === 429) {
+    const retryAfterRaw = response.headers.get("Retry-After")?.trim();
+    const retrySeconds = retryAfterRaw ? Number.parseInt(retryAfterRaw, 10) : NaN;
+    if (Number.isFinite(retrySeconds) && retrySeconds > 0) {
+      return `Too many requests — please wait ${retrySeconds}s and try again.`;
+    }
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (typeof body.detail === "string" && body.detail.trim()) {
+        return body.detail;
+      }
+    } catch {
+      // Fall through to generic 429 message.
+    }
+    return "Too many requests — please wait a moment and try again.";
+  }
+
   try {
     const body = (await response.json()) as {
       detail?: string | Array<{ msg?: string }>;
@@ -45,7 +66,7 @@ async function postJson<T>(url: string, payload: unknown): Promise<T> {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new AuthApiError(await parseErrorMessage(response), response.status);
+    throw new AuthApiError(await parseApiErrorMessage(response), response.status);
   }
   return (await response.json()) as T;
 }
@@ -73,10 +94,10 @@ export async function signInWithGoogle(idToken: string): Promise<TokenResponse> 
 }
 
 export async function refreshTokens(): Promise<TokenResponse | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-
   if (!refreshInFlight) {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return null;
+
     refreshInFlight = (async () => {
       try {
         const response = await fetch(`${AUTH_PREFIX}/refresh`, {
@@ -118,11 +139,20 @@ export async function authorizedFetch(
     return fetch(input, { ...init, headers });
   };
 
-  let response = await execute(getAccessToken());
+  const initialToken = getAccessToken();
+  let response = await execute(initialToken);
   if (response.status !== 401) {
     return response;
   }
 
+  // If another concurrent request already rotated tokens while this request was
+  // in flight, retry with the newer access token instead of refreshing again.
+  const latestToken = getAccessToken();
+  if (latestToken && latestToken !== initialToken) {
+    return execute(latestToken);
+  }
+
+  // Single-flight refresh lock shared by all simultaneous 401 callers.
   const refreshed = await refreshTokens();
   if (!refreshed) {
     return response;
@@ -137,7 +167,7 @@ export async function fetchCurrentUser(): Promise<AuthUser> {
     method: "GET",
   });
   if (!response.ok) {
-    throw new AuthApiError(await parseErrorMessage(response), response.status);
+    throw new AuthApiError(await parseApiErrorMessage(response), response.status);
   }
   return (await response.json()) as AuthUser;
 }
