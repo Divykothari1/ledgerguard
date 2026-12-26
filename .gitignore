@@ -22,3 +22,6 @@ out/
 # OS / Editors
 .DS_Store
 Thumbs.db
+
+# Uploaded documents (never commit user files)
+/backend/uploads/

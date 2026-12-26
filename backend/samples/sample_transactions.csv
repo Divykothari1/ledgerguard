@@ -1,0 +1,9 @@
+transaction_date,vendor_name,invoice_number,description,amount,currency,category
+2026-12-01,Razorpay Software Pvt Ltd,INV-2026-1041,Monthly payment gateway settlement fee,18500.00,INR,Payment Processing
+2026-12-03,Amazon Web Services India,INV-2026-1042,Production cloud hosting and RDS cluster,142750.50,INR,Cloud Infrastructure
+2026-12-05,Zoho Corporation,INV-2026-1043,Annual CRM and Books seat renewal,48000.00,INR,SaaS Subscriptions
+2026-12-07,Dunzo Merchant Services,INV-2026-1044,Corporate courier and document dispatch,4500.00,INR,Logistics
+2026-12-10,Amazon Web Services India,INV-2026-1042,Production cloud hosting and RDS cluster (duplicate submission),142750.50,INR,Cloud Infrastructure
+2026-12-12,Deloitte Touche Tohmatsu India,INV-2026-1045,FY26 statutory audit retainer milestone 1,450000.00,INR,Professional Services
+2026-12-15,Freshworks Technologies,INV-2026-1046,Customer support desk quarterly license,32400.00,INR,SaaS Subscriptions
+2026-12-18,IndiGo Corporate Travel,INV-2026-1047,Mumbai-Bengaluru finance leadership travel,21950.00,INR,Travel & Expense
