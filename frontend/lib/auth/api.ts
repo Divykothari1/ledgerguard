@@ -108,6 +108,10 @@ export async function authorizedFetch(
 ): Promise<Response> {
   const execute = (token: string | null) => {
     const headers = new Headers(init.headers);
+    if (init.body instanceof FormData) {
+      // Let the browser set multipart/form-data with its generated boundary.
+      headers.delete("Content-Type");
+    }
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
