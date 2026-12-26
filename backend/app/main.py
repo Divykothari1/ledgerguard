@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
+from app.core import RateLimitMiddleware, close_redis_client, health_router  # noqa: E402
 from app.db import Base, engine  # noqa: E402
 from app.modules.auth import router as auth_router  # noqa: E402
 from app.modules.ingestion import router as ingestion_router  # noqa: E402
@@ -27,7 +28,10 @@ def _get_cors_origins() -> list[str]:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if os.getenv("AUTO_CREATE_TABLES", "false").lower() == "true":
         Base.metadata.create_all(bind=engine)
-    yield
+    try:
+        yield
+    finally:
+        close_redis_client()
 
 
 app = FastAPI(
@@ -36,14 +40,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Register RateLimitMiddleware before CORSMiddleware so 429 responses still carry CORS headers.
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[
+        "X-Cache",
+        "Retry-After",
+        "X-RateLimit-Limit",
+        "X-RateLimit-Remaining",
+        "X-RateLimit-Reset",
+    ],
 )
 
+app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(ingestion_router)
 app.include_router(compliance_router)
