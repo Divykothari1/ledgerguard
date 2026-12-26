@@ -35,7 +35,7 @@ export function DashboardHeader({
               LedgerGuard
             </span>
             <span className="hidden sm:inline-block rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 ring-1 ring-inset ring-emerald-200">
-              Ingestion
+              Compliance Copilot
             </span>
           </div>
         </Link>

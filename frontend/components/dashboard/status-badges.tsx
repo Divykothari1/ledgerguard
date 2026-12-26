@@ -1,4 +1,9 @@
 import type {
+  ComplianceFlagStatus,
+  ComplianceRunStatus,
+  ComplianceSeverity,
+} from "@/lib/compliance";
+import type {
   AuditActorType,
   DocumentStatus,
   DocumentType,
@@ -82,6 +87,64 @@ const ACTOR_STYLES: Record<
   },
 };
 
+const SEVERITY_STYLES: Record<
+  ComplianceSeverity,
+  { label: string; className: string }
+> = {
+  high: {
+    label: "High",
+    className: "bg-rose-50 text-rose-700 ring-rose-200/90",
+  },
+  medium: {
+    label: "Medium",
+    className: "bg-amber-50 text-amber-700 ring-amber-200/90",
+  },
+  low: {
+    label: "Low",
+    className: "bg-sky-50 text-sky-700 ring-sky-200/90",
+  },
+};
+
+const FLAG_STATUS_STYLES: Record<
+  ComplianceFlagStatus,
+  { label: string; className: string }
+> = {
+  open: {
+    label: "Open",
+    className: "bg-amber-50 text-amber-800 ring-amber-200/90",
+  },
+  resolved: {
+    label: "Resolved",
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-200/90",
+  },
+  dismissed: {
+    label: "Dismissed",
+    className: "bg-slate-100 text-slate-600 ring-slate-200",
+  },
+};
+
+const RUN_STATUS_STYLES: Record<
+  ComplianceRunStatus,
+  { label: string; className: string }
+> = {
+  running: {
+    label: "Running",
+    className: "bg-sky-50 text-sky-700 ring-sky-200/90",
+  },
+  paused_hitl: {
+    label: "Paused (HITL)",
+    className: "bg-amber-50 text-amber-800 ring-amber-300/90",
+  },
+  completed: {
+    label: "Completed",
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-200/90",
+  },
+  failed: {
+    label: "Failed",
+    className: "bg-red-50 text-red-700 ring-red-200/90",
+  },
+};
+
 function Badge({ label, className }: { label: string; className: string }) {
   return (
     <span
@@ -124,14 +187,70 @@ export function ActorTypeBadge({ actorType }: { actorType: AuditActorType }) {
   return <Badge label={style.label} className={style.className} />;
 }
 
+export function SeverityBadge({ severity }: { severity: ComplianceSeverity }) {
+  const style = SEVERITY_STYLES[severity] ?? {
+    label: severity,
+    className: "bg-slate-100 text-slate-700 ring-slate-200",
+  };
+  return <Badge label={style.label} className={style.className} />;
+}
+
+export function FlagStatusBadge({ status }: { status: ComplianceFlagStatus }) {
+  const style = FLAG_STATUS_STYLES[status] ?? {
+    label: status,
+    className: "bg-slate-100 text-slate-700 ring-slate-200",
+  };
+  return <Badge label={style.label} className={style.className} />;
+}
+
+export function RunStatusBadge({ status }: { status: ComplianceRunStatus }) {
+  const style = RUN_STATUS_STYLES[status] ?? {
+    label: status,
+    className: "bg-slate-100 text-slate-700 ring-slate-200",
+  };
+  return <Badge label={style.label} className={style.className} />;
+}
+
+export function RuleCodeBadge({ ruleCode }: { ruleCode: string }) {
+  return (
+    <span className="inline-flex items-center whitespace-nowrap rounded-md bg-[#0b1220] px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-300 ring-1 ring-inset ring-slate-800">
+      {ruleCode}
+    </span>
+  );
+}
+
+export function LlmProviderBadge({ provider }: { provider: string }) {
+  const lower = provider.toLowerCase();
+  const className =
+    lower === "openrouter"
+      ? "bg-indigo-50 text-indigo-700 ring-indigo-200/80"
+      : lower === "gemini"
+      ? "bg-blue-50 text-blue-700 ring-blue-200/80"
+      : "bg-slate-100 text-slate-600 ring-slate-200";
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-[11px] font-medium ring-1 ring-inset ${className}`}
+    >
+      {provider}
+    </span>
+  );
+}
+
 export function ActionBadge({ action }: { action: string }) {
-  const className = action.includes("failed")
-    ? "bg-red-50 text-red-700 ring-red-200/80"
-    : action.includes("parsed")
-    ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
-    : action.includes("uploaded")
-    ? "bg-sky-50 text-sky-700 ring-sky-200/80"
-    : "bg-slate-100 text-slate-700 ring-slate-200";
+  const className =
+    action === "compliance_flagged_paused"
+      ? "bg-rose-50 text-rose-700 ring-rose-200/80"
+      : action === "compliance_auto_approved"
+      ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+      : action === "flag_reviewed"
+      ? "bg-indigo-50 text-indigo-700 ring-indigo-200/80"
+      : action.includes("failed")
+      ? "bg-red-50 text-red-700 ring-red-200/80"
+      : action.includes("parsed")
+      ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+      : action.includes("uploaded")
+      ? "bg-sky-50 text-sky-700 ring-sky-200/80"
+      : "bg-slate-100 text-slate-700 ring-slate-200";
   return (
     <span
       className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-medium ring-1 ring-inset ${className}`}
